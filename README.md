@@ -17,13 +17,13 @@ An animated processor on a miniature circuit board. Pulses travel along copper t
 | Hold A | Pause or resume |
 | Tap B | Change palette |
 
-| Write | Read | Burst |
+| Flow | Reverse | Burst |
 |---|---|---|
-| ![Write](docs/images/scene.png) | ![Read](docs/images/peak.png) | ![Burst](docs/images/third.png) |
+| ![Flow](docs/images/scene.png) | ![Reverse](docs/images/peak.png) | ![Burst](docs/images/third.png) |
 
 ## How it works
 
-Each of the 68 traces leaves a gold pad, fans out diagonally and ends in a via. In write mode the light travels outwards. In read mode it travels inwards. Burst mode sends faster pulses in both directions. The central 6 × 6 grid changes brightness in waves.
+Each of the 68 traces leaves a gold pad, fans out diagonally and ends in a via. In Flow, groups of pulses enter from the left and top. A wave sweeps across the silicon and exits on the right and bottom. Reverse flips the direction. Burst sends faster pulses in both directions. Each gold pin lights up as a pulse crosses it. The traces and the central grid share a clock, with a fainter echo behind each wave.
 
 The ESP32 generates every frame in C++. The RGB565 canvas uses 64,800 bytes. Two eight-row DMA strips let the sketch prepare one strip while the display receives the other.
 

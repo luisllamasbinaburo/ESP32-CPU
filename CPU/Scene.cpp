@@ -82,29 +82,46 @@ void Scene::draw(float t,int mode) {
         int l=9+int(hash(i+j*W)%8);
         pixels_[j*W+i]=rgb(l/3,l,l+10);
     }
-    // A trace leaves each pad, fans out diagonally, then goes to a via.
+    // A wave moves across the entire board, including the silicon.
+    // The short vertical buses share the timing of the nearby side pins.
+    const int period=mode==2?88:160;
+    const int travel=int(clock_*(mode==2?132:80)/1000);
+    auto phase=[&](int distance) {
+        return (travel-distance+4*period)%period;
+    };
+    auto flash=[&](int x,int y,int radius,int v) {
+        glow(x,y,radius,theme_==2?v:v/6,theme_==1?v:v*2/3,
+             theme_==0?v:theme_==1?v*2/3:v/6);
+    };
+    int pinLight[4][17];
     for (int side=0;side<4;side++) for (int k=-8;k<=8;k++) {
         bool vertical=side>=2;
         int direction=side%2?1:-1;
         int len=vertical?24:67+int(hash(k+side*71)%12);
         int start=9+(8-abs(k))*2;
         int end=start+abs(k)*3;
-        int period=mode==2?33:mode==1?62:94;
-        int pos=(int(t*(mode==2?98:57))+int(hash(k+side*71)%103))%period;
-        bool inward=mode==1 || (mode==2 && (k&1));
+        bool inward=mode==1?direction>0:mode==2?((k+side)&1)!=0:direction<0;
+        // Nearby traces travel in little groups with a few leading scouts.
+        int lag=abs(k)*3+int(hash(k+31)%11)+(k%4==0?44:0);
+        if(vertical) lag+=14;
+        int pinDistance=(inward?-42:42)+lag;
+        int pulse=std::max(0,155-abs(phase(pinDistance-6)-6)*19);
+        pinLight[side][k+8]=pulse;
         for (int j=0;j<=len;j++) {
             int offset=k*4+(k<0?-1:1)*std::max(0,std::min(j,end)-start);
             int x=120+(vertical?offset:direction*(40+j));
             int y=67+(vertical?direction*(40+j):offset);
-            int tail=(pos-(inward?len-j:j)+period*4)%period;
-            int l=62+std::max(0,232-tail*21);
-            pixels_[y*W+x]=signal(l);
+            int distance=(inward?-1:1)*(40+j)+lag;
+            int tail=phase(distance);
+            int echo=phase(distance+76);
+            int light=std::max(0,218-tail*12)+std::max(0,142-echo*15);
+            pixels_[y*W+x]=signal(65+light);
             if (j==len) {
-                box(x-1,y-1,3,3,metal(162));
+                box(x-1,y-1,3,3,metal(162+light/3));
                 box(x,y,1,1,0);
             }
-            if (tail<2) {
-                glow(x,y,6,theme_==2?110:15,72,theme_==2?17:119);
+            if (tail<2 || echo==0) {
+                flash(x,y,tail<2?7:4,tail<2?109:86);
                 add(x,y,198,231,236);
             }
         }
@@ -132,11 +149,15 @@ void Scene::draw(float t,int mode) {
     box(91,38,59,59,rgb(6,14,30));
     for (int row=0;row<6;row++) for (int col=0;col<6;col++) {
         int x=93+col*9+(col>=3?2:0),y=40+row*9+(row>=3?2:0);
-        float a=t*(mode==2?8:4)+row+col*1.6f;
-        int f=int(59+(1+sinf(a))*(mode==2?76:38));
+        int dx=x+3-120,dy=y+3-67;
+        int along=mode==0?dx:mode==1?-dx:abs(dx)+abs(dy);
+        int d=along+abs(dy)*3/4+5;
+        int wave=std::max(0,152-abs(phase(d-18)-18)*6);
+        int echo=std::max(0,85-abs(phase(d+64)-12)*6);
+        int f=68+wave+echo+int(15*sinf(t*tau*.5f+row+col));
         box(x,y,8,8,signal(f));
         for (int j=1;j<8;j+=2) box(x+1,y+j,6,1,signal(f/2));
-        if (f>115) glow(x+3,y+3,8,24,52,60);
+        if (f>105) flash(x+3,y+3,10,(f-105)/2);
     }
     box(99,55,43,24,rgb(6,13,22));
     label(pixels_.get(),104,58,"CPU",rgb(223,247,255),3);
@@ -146,8 +167,11 @@ void Scene::draw(float t,int mode) {
         box(x-1,y-1,3,3,metal(220));
         box(x-1,y,3,1,metal(71));
     }
-    box(7,6,33,10,rgb(1,6,14));
-    label(pixels_.get(),10,8,mode==0?"WRITE":mode==1?"READ":"BURST",signal(210));
-    for (int i=0;i<8;i++) box(196+i*4,122,2,6,signal((i+int(t*9))%8<3?249:53));
+    // Light spills off the active pins and into the package.
+    for(int side=0;side<4;side++) for(int k=-8;k<=8;k++) {
+        int v=pinLight[side][k+8];
+        int offset=side%2?39:-39;
+        if(v) flash(120+(side<2?offset:k*4),67+(side<2?k*4:offset),8,v);
+    }
 }
 }  // namespace nature
